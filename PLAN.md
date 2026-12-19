@@ -166,8 +166,11 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
   if no check today yet, merges price_snapshots into PRICES/PRODUCTS (cached on the phone) and re-renders.
   Items got deptId (migrate fills it) so the server can list sections. First run 2026-12-19: 52 of 57 list
   products priced (the other 5 are discontinued), 2 unavailable, 4 on offer. Prices tab shows freshness.
-  Next: real "Fill cart" via /api/cart (first test writes to the real, website-shared cart – ask first),
-  history import via /api/history, replace the demo connect/import steps in onboarding.
+  Real Fill cart built: Buy → "Review & fill cart" → answer swaps → confirm → /api/cart → result screen
+  (added / out of stock / clamped, Krill cart total) → "Open Krill" (the cart is a side panel on the site;
+  there is no /carrinho page). Filling is idempotent: each product ends at max(cart, list). Not yet tested
+  against the real cart (the Krill account is Alice's; cart was empty on 2026-12-19).
+  Next: live cart test (with permission), history import via /api/history, replace the demo onboarding steps.
 
 ## 9. Open questions
 
