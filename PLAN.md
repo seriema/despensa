@@ -146,8 +146,10 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
 
 - 2026-12-19: switched to PWA + server (Vercel gru1 + Supabase), modelled on Casa Rio. Server Krill client,
   /api/check, /api/prices (cron), /api/cart, /api/history and the Supabase schema written and type-checked;
-  not deployed yet. Next: create Vercel project (root app/) + Supabase project, run /api/check from São Paulo,
-  connect Krill once, client-side sync + "Fill cart" calling /api/cart.
+  not deployed yet. Later the same day: Supabase project "despensa" created (sa-east-1, org Casa Rio),
+  migration 0001 run, anonymous sign-ins on; Vercel project "despensa" created (root app/, deploys from main).
+  Next: Supabase env vars in Vercel, run /api/check from São Paulo, connect Krill once,
+  client-side sync + "Fill cart" calling /api/cart.
 
 ## 9. Open questions
 
