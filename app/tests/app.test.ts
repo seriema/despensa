@@ -42,6 +42,30 @@ describe('choosing the product', () => {
   it('exact needs only ever use their own product', () => {
     expect(chooseProduct(need({ match: 'exact', productIds: [1, 4] }), products, prices, []).chosen?.product.id).toBe(1)
   })
+  it('backup: same product type, plain version, similar size (real Krill shelf names)', () => {
+    const shelf: Record<number, Product> = {
+      6908: prod(6908, 'Requeijão Cremoso Vigor 200g', { available: false, sectionId: 192 }),
+      1: prod(1, 'Produto Cremoso Clara Milk Requeijão Bisnaga 250g', { sectionId: 192 }),
+      2: prod(2, 'Requeijão Cremoso Tirolez Light 200g', { sectionId: 192 }),
+      3: prod(3, 'Requeijão Cremoso Itambé Zero Lactose 400g', { sectionId: 192 }),
+      4: prod(4, 'Requeijão Cremoso Catupiry Cheddar Bisnaga 250g', { sectionId: 192 }),
+      5: prod(5, 'Requeijão Cremoso Tirolez 200g', { sectionId: 192 }),
+      6: prod(6, 'Requeijão Cremoso Danone 200g', { sectionId: 192 }),
+      7: prod(7, 'Requeijão Cremoso Vigor Light 200g', { sectionId: 192 }),
+    }
+    const pr = { 6908: P(9), 1: P(5), 2: P(7), 3: P(12), 4: P(8), 5: P(9.2), 6: P(8.9), 7: P(7.5) }
+    const r = need({ name: 'Requeijão cremoso 200g', match: 'exact', productIds: [6908], sectionId: 192 })
+    // "Vigor Light" shares the brand word but adds "light"; plain Tirolez/Danone have 1 extra word → cheapest of those
+    expect(chooseProduct(r, shelf, pr, []).chosen?.product.name).toBe('Requeijão Cremoso Danone 200g')
+    const g: Record<number, Product> = {
+      10: prod(10, 'Granola Natural Life Ban/can.300g', { available: false, sectionId: 50 }),
+      11: prod(11, 'Granola Natural Life Maça/mel Zero Açucar 250g', { sectionId: 50 }),
+      12: prod(12, 'Granola Natural Life Tradicional 300g', { sectionId: 50 }),
+    }
+    const gp = { 10: P(15), 11: P(10), 12: P(16) }
+    expect(chooseProduct(need({ name: 'Granola 300g', match: 'exact', productIds: [10], sectionId: 50 }), g, gp, []).chosen?.product.id).toBe(12)
+  })
+
   it('out of stock → backup from the same shelf, closest name, similar size, not blocked', () => {
     const ps = {
       10: prod(10, 'Requeijão Cremoso Vigor 200g', { available: false, sectionId: 192 }),

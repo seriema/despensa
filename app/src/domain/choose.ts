@@ -32,6 +32,17 @@ export function sizeLabel(name: string): string | undefined {
   return `${z.amount} un`
 }
 
+/**
+ * Words that make a product a different KIND of product (diet versions, flavours), as they appear in
+ * Krill names without accents. Used only when picking a stand-in for an out-of-stock product.
+ */
+const VARIANT_WORDS = new Set([
+  'light', 'zero', 'lactose', 'diet', 'fit', 'sem', 'integral', 'desnatado', 'semidesnatado', 'proteico', 'vegano',
+  'sabor', 'cheddar', 'azeitona', 'azeitonas', 'cebola', 'caramelizada', 'bacon', 'ervas', 'tomate', 'alho', 'pimenta',
+  'picante', 'queijos', 'morango', 'chocolate', 'baunilha', 'coco', 'limao', 'laranja', 'uva', 'maca', 'mel', 'acucar',
+  'canela', 'banana', 'frutas', 'castanha', 'amendoim', 'cafe', 'leite',
+])
+
 export interface Option {
   product: Product
   price: number // what you'd pay per package today (offer price if on offer)
@@ -83,27 +94,44 @@ export function chooseProduct(
     })
   }
   let usable = opts.filter((o) => !o.blocked && !o.unavailable && !o.wrongSize)
-  // Backup: none of the need's own products can be bought → look on the same Krill shelf for a product
-  // with the need's first word in its name ("Requeijão…") and a similar pack size. It shows up as a
-  // swap the user must OK before the cart is filled.
+  // Backup: none of the need's own products can be bought → pick a stand-in from the same Krill shelf.
+  // It shows up as a swap the user must OK before the cart is filled. Rules, in order:
+  //  1. same product type: the name starts like the usual one ("Requeijão…", not "Produto cremoso… requeijão")
+  //  2. no new VARIANT (light, zero, lactose-free, a flavour…) that the usual product doesn't have –
+  //     a different brand is fine, a different kind of product is not
+  //  3. closest name to what is usually bought: most shared words, then fewest extra words
+  //  4. similar pack size (within ±25 % if any exist, so 300 g isn't replaced by 2 × 250 g)
+  //  5. cheapest per kg/L/unit
   if (!usable.length && item.sectionId) {
-    const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    const words = plain(item.name).split(/\s+/).filter((w) => w.length > 2 && !/\d/.test(w))
-    const word = words[0] ?? ''
-    // Closest match first: "Requeijão cremoso" prefers another cremoso over a light one.
-    const matched = (name: string) => words.filter((w) => plain(name).includes(w)).length
-    const backups: Option[] = []
+    const words = (x: string) =>
+      x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/\d/.test(w))
+    const usual = words(products[refId]?.name ?? item.name)
+    const backups: { o: Option; variants: number; shared: number; extra: number; sizeOff: number }[] = []
     for (const product of Object.values(products)) {
-      if (product.sectionId !== item.sectionId || ids.includes(product.id) || !plain(product.name).includes(word)) continue
+      if (product.sectionId !== item.sectionId || ids.includes(product.id)) continue
+      const w = words(product.name)
+      if (!usual.length || w[0] !== usual[0]) continue // rule 1
       const tp = todayPrice(prices[product.id])
       if (!tp || !product.available || product.discontinued) continue
       const size = parseSize(product.name)
       if (refSize && (!size || size.base !== refSize.base || size.amount > refSize.amount * 2 || size.amount < refSize.amount / 2)) continue
       if (item.deny.includes(product.id) || (product.brandId && denyBrands.includes(product.brandId))) continue
-      backups.push({ product, price: tp.price, onSale: tp.onSale, perBase: size ? { value: tp.price / size.amount, base: size.base } : undefined })
+      backups.push({
+        o: { product, price: tp.price, onSale: tp.onSale, perBase: size ? { value: tp.price / size.amount, base: size.base } : undefined },
+        variants: w.filter((x) => VARIANT_WORDS.has(x) && !usual.includes(x)).length,
+        shared: w.filter((x) => usual.includes(x)).length,
+        extra: w.filter((x) => !usual.includes(x)).length,
+        sizeOff: refSize && size ? Math.abs(Math.log(size.amount / refSize.amount)) : 0,
+      })
     }
-    const best = Math.max(0, ...backups.map((o) => matched(o.product.name)))
-    opts.push(...backups.filter((o) => matched(o.product.name) === best))
+    const minVariants = Math.min(...backups.map((b) => b.variants))
+    let best = backups.filter((b) => b.variants === minVariants)
+    const maxShared = Math.max(0, ...best.map((b) => b.shared))
+    best = best.filter((b) => b.shared === maxShared)
+    const minExtra = Math.min(...best.map((b) => b.extra))
+    best = best.filter((b) => b.extra === minExtra)
+    if (best.some((b) => b.sizeOff <= Math.log(1.25))) best = best.filter((b) => b.sizeOff <= Math.log(1.25))
+    opts.push(...best.map((b) => b.o))
     usable = opts.filter((o) => !o.blocked && !o.unavailable && !o.wrongSize)
   }
   // Compare per kg/L/unit only when every usable option has a size in the same dimension.
