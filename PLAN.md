@@ -168,9 +168,11 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
   products priced (the other 5 are discontinued), 2 unavailable, 4 on offer. Prices tab shows freshness.
   Real Fill cart built: Buy → "Review & fill cart" → answer swaps → confirm → /api/cart → result screen
   (added / out of stock / clamped, Krill cart total) → "Open Krill" (the cart is a side panel on the site;
-  there is no /carrinho page). Filling is idempotent: each product ends at max(cart, list). Not yet tested
-  against the real cart (the Krill account is Alice's; cart was empty on 2026-12-19).
-  Next: live cart test (with permission), history import via /api/history, replace the demo onboarding steps.
+  there is no /carrinho page). Filling is idempotent: each product ends at max(cart, list). Tested on the real
+  cart (the household's Krill account is Alice's) 2026-12-19: 26 products / 40 units, Krill total R$ 498,88 =
+  the app's estimate exactly; cart emptied again afterwards.
+  Next: history import via /api/history (refresh order history + "last bought"), replace the demo onboarding
+  steps, owner imports his real backup, invite Alice.
 
 ## 9. Open questions
 

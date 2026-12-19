@@ -61,6 +61,7 @@ main { flex: 1; padding-bottom: 84px; }
 .btn.big { padding: 16px 22px; font-size: 17px; }
 .btn.full { width: 100%; margin-bottom: 10px; }
 .btn:disabled { opacity: .4; }
+a.btn { display: block; text-align: center; text-decoration: none; box-sizing: border-box; } /* links styled as buttons (Open Krill) */
 .btn.hero { display: flex; flex-direction: column; gap: 4px; padding: 22px; font-size: 20px; margin-bottom: 12px; border-radius: 18px; }
 .btn.hero small { font-weight: 400; font-size: 13px; opacity: .85; }
 .btn.sticky { position: sticky; bottom: 90px; box-shadow: 0 6px 20px rgba(26,94,168,.35); }
