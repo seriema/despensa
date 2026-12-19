@@ -25,8 +25,8 @@ monthly spending over time, and a "good day to buy" notification.
 
 | Topic | Decision |
 |---|---|
-| Stack | Web app first (Vite + React + TypeScript), packaged for Android with **Capacitor**. Same code in Chrome and on the phone. |
-| Sync | Both phones share data → hosted DB (**Supabase** proposed; Firebase acceptable). Fallback: single "main" phone. |
+| Stack | **Installable web app (PWA) + server**, no native app (decided 2026-12-19, after the sister project Casa Rio proved PWA + Supabase + Vercel cron + web push on the household's phones). Vite + React + TypeScript. Capacitor only as a fallback if Krill ever blocks server calls. |
+| Sync | **Supabase** (own free project): anonymous device sign-in, household + join code (same pattern as Casa Rio), app state as one jsonb doc with live updates. |
 | Ordering | App fills cart; **user confirms** (dialog/notification). Never auto-places orders in v1. |
 | Counting | Store packages (1 carton, 1 bag, 1 pack of 12). +/− steps of 1. **Counts start at 0** – people count what they see (feedback v0.2). |
 | Target | List = 2-month target. Buy = target − counted stock (never negative). |
@@ -40,7 +40,7 @@ monthly spending over time, and a "good day to buy" notification.
 | First-run list | Setup step builds the 2-month list: suggested from order history (regular, still-bought, non-snack items; target = consumption × 2), or a basic list, or empty. User adjusts and approves. Non-list products live only in "Add from order history" (no second list to maintain). |
 | Count screen | Default **list view per room** (all items in a room, compact −/+, photo). Toggle to **card view** (one item, big photo). |
 | Price alerts | Compare latest list price with the median of the previous ≤5 purchases; show that comparison window and dates. Sparkline plots list price; green dots = paid on sale. |
-| Krill login | One-time login in an embedded WebView (handles reCAPTCHA/SMS), app keeps `cliente-token` + `sessao-id`; re-login on 401. Details in docs/KRILL_API.md. |
+| Krill login | Connected **once per household** (by the owner, not Alice); the **server** keeps the `cliente-token` (JWT, no expiry; verified still valid after 31 days; `sessao-id` not needed) in `krill_sessions` (server-only table) and saves refreshed tokens from `X-Auth-Upgrade`. On 401 the app asks the owner to reconnect. The Krill cart is per account, so the server fills the same cart Alice sees on Krill. How the owner connects (without bookmarklets) is still open. |
 | Cart fill | Snapshot server cart first and merge (cart is shared with the website). Max 50 lines, min order R$ 99. Stop before checkout; user finishes on Krill. |
 | Hosting for testing | Public GitHub repo + GitHub Pages; installable web app (PWA, "Add to Home screen"), data in browser localStorage per device until sync exists. No personal data in the repo. |
 | Needs, not products | A list line is a NEED ("Leite integral 1L"). Default **any brand – cheapest** among known products + live products in the same Krill section (filtered by keywords); compared per kg/L/unit when sizes differ. Can be switched to **this exact product**. |
@@ -57,22 +57,25 @@ monthly spending over time, and a "good day to buy" notification.
 ## 3. Architecture
 
 ```
-[Android phone x2]  Capacitor app (React UI)
-   ├─ Local cache (IndexedDB) – works offline during inventory walk
-   ├─ Sync ⇄ Supabase (list, inventory sessions, orders, price snapshots)
-   ├─ Krill client (TS) – login session, search, product details, cart fill
-   └─ Background job (WorkManager via Capacitor plugin) – daily price check + local notifications
-
-[Supabase]  Postgres + auth (one shared household)
-   └─ (optional) scheduled function: daily price snapshot server-side, so it runs
-      even if phones are asleep. Needs a test that Krill's product endpoint answers
-      without login and from a non-Brazil IP. If not, phones do it.
+[Phones: installable web app (PWA)]  React UI, local cache, works offline while counting
+   │  Supabase anon sign-in → household → state doc (live sync between phones)
+   ▼
+[Vercel, region gru1 = São Paulo]   app/api/*.ts  (Node functions, code shared from app/server/)
+   ├─ GET  /api/check    – can the server reach Krill? (no login needed; expect JSON 401)
+   ├─ GET  /api/prices   – daily cron: prices of list products + section neighbours → price_snapshots
+   ├─ POST /api/cart     – fill the household's Krill cart (adds to existing cart; never places orders)
+   └─ GET  /api/history  – Krill online order history for first-run import
+   ▼
+[Supabase]  households, members, invites, state, krill_sessions (server only), price_snapshots, push_subs
+            schema: app/supabase/migrations/0001_init.sql
 ```
 
-**Background on Android** — the app can't run forever; Android kills that. The correct tool is
-**WorkManager periodic work** (daily, "requires network"). Android may delay it by hours under
-Doze, which is fine for a daily price check. Server-side scheduling is the more reliable option and
-also gives both phones one shared price history.
+- Krill client (server): `app/server/krill.ts` (tested against a fake API: add-not-overwrite, out of stock,
+  stock clamp, discontinued, token upgrade, 401). Browser reference: `app/src/stores/krill/krillCart.reference.js`.
+- Prices need a Krill token too (anonymous calls get 401); the household's own token is used. Do NOT
+  reverse-engineer Krill's anonymous store key.
+- Notifications: web push (as Casa Rio) for "good day to buy" and price alerts – later.
+- Env vars (Vercel): SUPABASE_URL, SUPABASE_SECRET_KEY, CRON_SECRET. Vercel project root = `app/`.
 
 ## 4. Krill integration (summary — details in `docs/KRILL_API.md`)
 
@@ -140,6 +143,11 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
 
 - 2026-11-18: count-card button side setting (left/right/below), count scopes (monthly-order items / fresh items,
   opened from the Buy tab), backup export/import for carrying the real test run into the Android app.
+
+- 2026-12-19: switched to PWA + server (Vercel gru1 + Supabase), modelled on Casa Rio. Server Krill client,
+  /api/check, /api/prices (cron), /api/cart, /api/history and the Supabase schema written and type-checked;
+  not deployed yet. Next: create Vercel project (root app/) + Supabase project, run /api/check from São Paulo,
+  connect Krill once, client-side sync + "Fill cart" calling /api/cart.
 
 ## 9. Open questions
 
