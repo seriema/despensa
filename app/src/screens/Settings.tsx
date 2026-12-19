@@ -146,7 +146,8 @@ export function Settings() {
         </Modal>
       )}
       <button className="btn ghost full" onClick={() => set({ onboarded: false })}>{t.replayTutorial}</button>
-      <button className="btn ghost full danger" onClick={() => d({ type: 'reset' })}>{t.resetDemo}</button>
+      {/* Not in the real app: a reset would wipe the shared home on both phones. */}
+      {!hasServer && <button className="btn ghost full danger" onClick={() => d({ type: 'reset' })}>{t.resetDemo}</button>}
       {!hasServer && <p className="small muted center">{t.prototypeNote}</p>}
     </div>
   )
