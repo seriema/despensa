@@ -20,7 +20,7 @@ function readCache(): Row[] {
 }
 
 /** Adds daily snapshots to the price history of products the app knows. Returns the newest day merged. */
-function merge(rows: Row[]): string | undefined {
+export function mergeRows(rows: Row[]): string | undefined {
   let newest: string | undefined
   const latestDay: Record<number, string> = {}
   for (const r of rows) {
@@ -53,7 +53,7 @@ function merge(rows: Row[]): string | undefined {
 /** Cached rows first (instant), then anything newer from the server. Returns the newest price day. */
 export async function loadLivePrices(): Promise<string | undefined> {
   const cached = readCache()
-  let newest = merge(cached)
+  let newest = mergeRows(cached)
   const since = cached.reduce((m, r) => (r.day > m ? r.day : m), DATA_DATE)
   // Shelves of the products the app knows (neighbours are fetched by shelf, not by id).
   const sections = [...new Set(Object.values(PRODUCTS).map((p) => p.sectionId).filter((x): x is number => !!x))]
@@ -70,7 +70,7 @@ export async function loadLivePrices(): Promise<string | undefined> {
     fresh.push(...(data as Row[]))
     if (!data || data.length < 1000) break
   }
-  const n = merge(fresh)
+  const n = mergeRows(fresh)
   if (n && (!newest || n > newest)) newest = n
   if (fresh.length) {
     try { localStorage.setItem(CACHE, JSON.stringify([...cached, ...fresh])) } catch { /* storage full: fine */ }
