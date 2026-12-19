@@ -13,7 +13,7 @@ import { hasServer } from '../sync/backend'
 /** Backup file format. `schema` lets future versions (incl. the Android app) migrate old files. */
 interface Backup { app: 'despensa'; schema: number; exportedAt: string; state: State }
 
-async function exportBackup(s: State, setMsg: (m: string) => void, t: Strings) {
+export async function exportBackup(s: State, setMsg: (m: string) => void, t: Strings) {
   const data: Backup = { app: 'despensa', schema: 3, exportedAt: new Date().toISOString().slice(0, 16).replace('T', ' '), state: s }
   const name = `despensa-backup-${data.exportedAt.slice(0, 10)}.json`
   const file = new File([JSON.stringify(data, null, 1)], name, { type: 'application/json' })
