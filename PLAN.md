@@ -156,8 +156,14 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
   computer – Android Chrome has no DevTools) into Settings → Store; POST /api/krill checks it against Krill's
   order history before storing it in krill_sessions. Household RPCs (migration 0002) run. Connected by the
   owner on his laptop; /api/history from the server returned 25 orders (2024-09 → 2026-11).
-  Next: join codes + state sync so the phones share the laptop's household, then "Fill cart" via /api/cart,
-  history import via /api/history, and replace the demo connect/import steps in onboarding.
+  Home sync built (src/sync/): Settings → "Home & phones" makes a 6-char invite; the link /?join=CODE joins
+  and skips onboarding. Shared state = one jsonb doc (state table), pushed 1 s after edits, live via realtime;
+  language, button side, count view, tutorial flag and count position stay per phone. Tested laptop ↔ a
+  second origin (despensa-git-main-seriema.vercel.app, now an extra anonymous member of the home): changes
+  arrive both ways within seconds, language stays per device. The home's state is still demo data until the
+  owner imports his real backup from the old GitHub Pages version.
+  Next: "Fill cart" via /api/cart, history import via /api/history, replace the demo connect/import steps
+  in onboarding (new phone without a link: start home or join with code).
 
 ## 9. Open questions
 
