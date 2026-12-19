@@ -13,6 +13,7 @@ import { useStore } from '../state/store'
 import { createHome, hasServer, joinHome, myHome, pullState, pushState, watchState } from './backend'
 import { sharedPart, withLocalDevice } from './sync'
 import { loadLivePrices, refreshPricesNow, todayInBrazil } from './prices'
+import { loadHistory } from './history'
 
 type SyncStatus = 'off' | 'loading' | 'no-home' | 'synced' | 'saving' | 'error'
 
@@ -105,6 +106,8 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         localStorage.setItem('despensa:priceCheckV', CHECK_V)
         await reloadPrices().catch(() => {})
       }
+      // New Krill orders since the built-in history (spending, "last bought").
+      if ((await loadHistory(todayInBrazil()).catch(() => 0)) > 0) setPriceVersion((v) => v + 1)
     })().catch(() => setStatus('error'))
     return () => { cancelled = true; stop?.() }
   }, [home])

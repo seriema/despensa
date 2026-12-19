@@ -5,6 +5,8 @@ import { PRICES, PRODUCTS, buyOf, choiceFor, lineOf, migrate, type State } from 
 import { sharedPart, withLocalDevice } from '../src/sync/sync'
 import { mergeRows } from '../src/sync/prices'
 import { STRINGS } from '../src/i18n'
+import { mergeOrders } from '../src/sync/history'
+import { ORDERS } from '../src/data/orders'
 
 const P = (v: number, sale?: number) => [{ date: '2026-12-19', list: v, sale, source: 'daily' as const }]
 const prod = (id: number, name: string, extra: Partial<Product> = {}): Product =>
@@ -156,6 +158,21 @@ describe('live prices', () => {
     mergeRows([{ product_id: 987654, day, price: 5, offer_price: null, available: true, name: 'Novo 200g', section_id: 192, brand_id: 1, image: 'x.jpg' }])
     expect(PRODUCTS[987654]).toMatchObject({ name: 'Novo 200g', sectionId: 192 })
     expect(choiceFor).toBeTypeOf('function')
+  })
+})
+
+describe('live order history', () => {
+  it('adds new orders once, with their prices as "order" points', () => {
+    const n0 = ORDERS.length
+    const id = Number(Object.keys(PRODUCTS)[1])
+    const o = { created: '2026-12-15T10:00:00.000Z', delivered: '2026-12-16 13:00:00', listTotal: 300, paidTotal: 290, fee: 0,
+      lines: [{ productId: id, name: 'x', qty: 2, listPrice: 10, paidPrice: 9 }, { productId: 555555, name: 'Novo Produto 1kg', qty: 1, listPrice: 5, paidPrice: 5 }] }
+    expect(mergeOrders([o])).toBe(1)
+    expect(mergeOrders([o])).toBe(0) // same order again: ignored
+    expect(ORDERS.length).toBe(n0 + 1)
+    expect(ORDERS.at(-1)).toMatchObject({ createdAt: '2026-12-15 10:00:00', paidTotal: 290 })
+    expect(PRICES[id].filter((p) => p.date === '2026-12-15' && p.source === 'order')).toEqual([{ date: '2026-12-15', list: 10, sale: 9, source: 'order' }])
+    expect(PRODUCTS[555555].name).toBe('Novo Produto 1kg')
   })
 })
 

@@ -54,6 +54,7 @@ vi.mock('../src/sync/backend', () => ({
     return () => { server.watchers = server.watchers.filter((x) => x !== w) }
   },
 }))
+vi.mock('../src/sync/history', () => ({ loadHistory: async () => 0 }))
 vi.mock('../src/sync/prices', () => ({
   loadLivePrices: async () => undefined,
   refreshPricesNow: async () => { server.priceRefreshes++; return 'not-connected' },
