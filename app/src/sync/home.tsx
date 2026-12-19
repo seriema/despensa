@@ -12,6 +12,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useStore } from '../state/store'
 import { createHome, hasServer, joinHome, myHome, pullState, pushState, watchState } from './backend'
 import { sharedPart, withLocalDevice } from './sync'
+import { loadLivePrices, refreshPricesNow, todayInBrazil } from './prices'
 
 type SyncStatus = 'off' | 'loading' | 'no-home' | 'synced' | 'saving' | 'error'
 
@@ -20,6 +21,11 @@ interface HomeCtx {
   status: SyncStatus
   /** Set by a ?join= link that didn't work (expired or used code). */
   joinFailed: boolean
+  /** Newest day of live Krill prices in the app (undefined = only the 2026-11-17 snapshot). */
+  pricesDay?: string
+  /** Changes whenever live prices were merged – screens re-render on it. */
+  priceVersion: number
+  updatePrices: () => Promise<'ok' | 'not-connected' | 'error'>
   startHome: () => Promise<void>
   join: (code: string) => Promise<void>
 }
@@ -31,6 +37,14 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [home, setHome] = useState<string | null>(null)
   const [status, setStatus] = useState<SyncStatus>(hasServer ? 'loading' : 'off')
   const [joinFailed, setJoinFailed] = useState(false)
+  const [pricesDay, setPricesDay] = useState<string>()
+  const [priceVersion, setPriceVersion] = useState(0)
+  const reloadPrices = async () => {
+    const day = await loadLivePrices()
+    setPricesDay(day)
+    setPriceVersion((v) => v + 1)
+    return day
+  }
   const latest = useRef(s)
   latest.current = s
   const ready = useRef(false) // true once the first pull is done – don't save before that
@@ -78,6 +92,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       ready.current = true
       setStatus('synced')
       stop = await watchState(home, applyRemote)
+      // Live prices; if nobody has checked today yet (daily job runs ~07:00), check now.
+      const day = await reloadPrices().catch(() => undefined)
+      if (day !== todayInBrazil() && (await refreshPricesNow()) === 'ok') await reloadPrices().catch(() => {})
     })().catch(() => setStatus('error'))
     return () => { cancelled = true; stop?.() }
   }, [home])
@@ -94,7 +111,12 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   }, [s, home])
 
   const value: HomeCtx = {
-    home, status, joinFailed,
+    home, status, joinFailed, pricesDay, priceVersion,
+    updatePrices: async () => {
+      const r = await refreshPricesNow()
+      if (r === 'ok') await reloadPrices().catch(() => {})
+      return r
+    },
     startHome: async () => { setHome(await createHome()) },
     join: async (code) => {
       const h = await joinHome(code)

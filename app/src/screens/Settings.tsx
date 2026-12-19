@@ -147,7 +147,7 @@ export function Settings() {
       )}
       <button className="btn ghost full" onClick={() => set({ onboarded: false })}>{t.replayTutorial}</button>
       <button className="btn ghost full danger" onClick={() => d({ type: 'reset' })}>{t.resetDemo}</button>
-      <p className="small muted center">{t.prototypeNote}</p>
+      {!hasServer && <p className="small muted center">{t.prototypeNote}</p>}
     </div>
   )
 }

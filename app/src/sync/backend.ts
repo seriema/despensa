@@ -21,6 +21,9 @@ function sb(): SupabaseClient {
   return client
 }
 
+/** The Supabase client (for reads that row-level security allows, e.g. price snapshots). */
+export const supabase = () => sb()
+
 /** Anonymous login for this phone (kept in localStorage), created on first use. */
 async function ensureSession(): Promise<string> {
   const { data } = await sb().auth.getSession()

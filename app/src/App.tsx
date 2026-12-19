@@ -7,7 +7,7 @@ import { Inventory } from './screens/Inventory'
 import { Buy } from './screens/Buy'
 import { Prices } from './screens/Prices'
 import { Settings } from './screens/Settings'
-import { HomeProvider } from './sync/home'
+import { HomeProvider, useHome } from './sync/home'
 
 type Tab = 'home' | 'count' | 'buy' | 'prices' | 'settings'
 
@@ -15,6 +15,7 @@ function Shell() {
   const { s, d } = useStore()
   const t = useT()
   const [tab, setTab] = useState<Tab>('home')
+  const { priceVersion } = useHome()
   if (!s.settings.onboarded) return <Onboarding />
   /** Jump to the Count tab limited to one rhythm (monthly-order items or fresh items). */
   const goCount = (scope: 'monthly' | 'fresh') => {
@@ -35,7 +36,7 @@ function Shell() {
         <b>{t.appName}</b>
         <small>{tabs.find((x) => x[0] === tab)?.[2]}</small>
       </header>
-      <main>
+      <main key={priceVersion /* live prices arrived: recompute every screen */}>
         {tab === 'home' && <Home go={setTab} />}
         {tab === 'count' && <Inventory onDone={() => setTab('buy')} />}
         {tab === 'buy' && <Buy goCount={goCount} />}

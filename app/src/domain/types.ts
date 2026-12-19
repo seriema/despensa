@@ -47,6 +47,7 @@ export interface Item {
   productIds: number[]
   deny: number[]
   sectionId?: number
+  deptId?: number // Krill department of the section – the server needs it to list section neighbours
   keywords?: string[] // narrow a broad Krill section (e.g. "com sal" within Manteiga)
   image?: string
   keepsWeeks?: number // how long it keeps at home; undefined = default by department (see suggest.ts)

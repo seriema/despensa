@@ -97,7 +97,9 @@ export function migrate(saved: any): State {
   const settings = { ...initial.settings, ...saved.settings, address: { ...initial.settings.address, ...saved.settings?.address } }
   if (saved.settings?.leftHanded) settings.buttonSide = 'left' // v0.7 boolean → v0.8 three-way setting
   delete (settings as any).leftHanded
-  return { ...initial, ...saved, settings }
+  // deptId added 2026-12-19 (server price check lists a need's section by department).
+  const items = (saved.items ?? initial.items).map((i: Item) => (i.deptId ? i : { ...i, deptId: PRODUCTS[i.productIds[0]]?.deptId }))
+  return { ...initial, ...saved, settings, items }
 }
 
 function load(): State {
@@ -107,7 +109,7 @@ function load(): State {
   } catch {
     /* storage unavailable – start fresh */
   }
-  return initial
+  return migrate(initial)
 }
 
 const Ctx = createContext<{ s: State; d: React.Dispatch<Action> } | null>(null)

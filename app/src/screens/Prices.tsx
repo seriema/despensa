@@ -8,6 +8,37 @@ import { DOM_BUCKETS, detectAlert, latest, paid, priceTiming, type TimingBucket 
 import { PRICES, PRODUCTS, useStore, useT } from '../state/store'
 import { fmt } from '../i18n'
 import { BarChart, Card, Sparkline, brl, pct } from '../ui/common'
+import { DATA_DATE } from '../data/seed'
+import { hasServer } from '../sync/backend'
+import { useHome } from '../sync/home'
+import { todayInBrazil } from '../sync/prices'
+
+/** "Prices from …" + "Update now": shows how fresh the prices are, and lets you check Krill now. */
+function Freshness() {
+  const t = useT()
+  const { pricesDay, updatePrices, home } = useHome()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const day = pricesDay ?? DATA_DATE
+  const isToday = day === todayInBrazil()
+  return (
+    <Card>
+      <div className="row">
+        <span className={isToday ? 'okc' : ''}>{isToday ? '✓ ' + t.pricesToday : fmt(t.pricesFrom, { d: day.split('-').reverse().join('/') })}</span>
+        {hasServer && home && !isToday && (
+          <button className="btn ghost" disabled={busy} onClick={async () => {
+            setBusy(true); setMsg('')
+            const r = await updatePrices()
+            setBusy(false)
+            if (r !== 'ok') setMsg(r === 'not-connected' ? t.pricesNeedKrill : t.krillError)
+          }}>{busy ? t.pricesChecking : t.pricesUpdate}</button>
+        )}
+      </div>
+      {!pricesDay && <p className="small muted">{t.pricesOldHint}</p>}
+      {msg && <p className="small">{msg}</p>}
+    </Card>
+  )
+}
 
 const money = (n: number) => n.toFixed(2).replace('.', ',')
 
@@ -21,7 +52,8 @@ export function Prices() {
   // Last 24 months of spending (months without orders shown as 0).
   const months = useMemo(() => {
     const out: { label: string; value: number; tip: string }[] = []
-    const now = new Date(2026, 10, 1)
+    const today = new Date()
+    const now = new Date(today.getFullYear(), today.getMonth(), 1)
     for (let k = 23; k >= 0; k--) {
       const dt = new Date(now.getFullYear(), now.getMonth() - k, 1)
       const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`
@@ -46,6 +78,7 @@ export function Prices() {
 
   return (
     <div className="pad">
+      <Freshness />
       <div className="kpis">
         <div><small>{t.avgOrder}</small><b>{brl(avg)}</b></div>
         <div><small>{t.orders}</small><b>{ORDERS.length}</b></div>
