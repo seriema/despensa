@@ -152,7 +152,12 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
   integration linked (despensa only) so env vars are managed by Supabase. API functions need `.js` import
   extensions (package is ESM). /api/check from gru1: Krill reachable (JSON 401 in ~200–300 ms), database OK.
   CRON_SECRET not set yet (cron falls back to Vercel's user-agent).
-  Next: decide how the owner connects Krill once, client-side sync + "Fill cart" calling /api/cart.
+  Krill connect decided and built: owner pastes the `cliente-token` cookie value (copied from DevTools on a
+  computer – Android Chrome has no DevTools) into Settings → Store; POST /api/krill checks it against Krill's
+  order history before storing it in krill_sessions. Household RPCs (migration 0002) run. Connected by the
+  owner on his laptop; /api/history from the server returned 25 orders (2024-09 → 2026-11).
+  Next: join codes + state sync so the phones share the laptop's household, then "Fill cart" via /api/cart,
+  history import via /api/history, and replace the demo connect/import steps in onboarding.
 
 ## 9. Open questions
 
