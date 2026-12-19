@@ -8,7 +8,8 @@ import { useHome } from '../sync/home'
  * Settings card "Home & phones": start a home, invite the other phone (a link that opens the app
  * already joined – easiest for Alice), or join with a code typed in.
  */
-export function HomeCard() {
+/** `inTutorial`: the tutorial page already has the title, so leave it out here. */
+export function HomeCard({ inTutorial = false }: { inTutorial?: boolean }) {
   const t = useT()
   const { home, status, join, startHome, joinFailed } = useHome()
   const [code, setCode] = useState('')
@@ -40,7 +41,7 @@ export function HomeCard() {
   const statusText = { off: '', loading: '…', 'no-home': '', synced: '✓ ' + t.homeSynced, saving: t.homeSaving, error: t.homeError }[status]
   return (
     <>
-      <div className="row"><h4>🏠 {t.homeTitle}</h4><span className="small muted">{statusText}</span></div>
+      <div className="row">{!inTutorial && <h4>🏠 {t.homeTitle}</h4>}<span className="small muted">{statusText}</span></div>
       {home ? (
         <>
           <p className="small muted">{t.homeInviteHint}</p>

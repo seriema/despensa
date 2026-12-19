@@ -96,7 +96,7 @@ export function Onboarding() {
     <>
       <h1>{t.homeTitle}</h1>
       <p>{t.obHomeText}</p>
-      <HomeCard />
+      <HomeCard inTutorial />
     </>,
     ...(joinedExisting ? [] : [
       addressStep,
