@@ -5,6 +5,21 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// Newer Node versions have their own (often disabled) global localStorage that hides jsdom's.
+// Use a plain in-memory one so the tests behave the same on every Node version (Vercel's included).
+const mem = new Map<string, string>()
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => { mem.set(k, String(v)) },
+    removeItem: (k: string) => { mem.delete(k) },
+    clear: () => mem.clear(),
+    key: (i: number) => [...mem.keys()][i] ?? null,
+    get length() { return mem.size },
+  },
+})
+
 // ---- fake server: one home with a state doc; watchers get other phones' saves -------------------
 const server = {
   members: new Map<string, string>(), // phone → home
