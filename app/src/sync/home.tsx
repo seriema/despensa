@@ -21,6 +21,8 @@ interface HomeCtx {
   status: SyncStatus
   /** Set by a ?join= link that didn't work (expired or used code). */
   joinFailed: boolean
+  /** True when this phone joined an existing home (its list is already set up). */
+  joinedExisting: boolean
   /** Newest day of live Krill prices in the app (undefined = only the 2026-11-17 snapshot). */
   pricesDay?: string
   /** Changes whenever live prices were merged – screens re-render on it. */
@@ -37,6 +39,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [home, setHome] = useState<string | null>(null)
   const [status, setStatus] = useState<SyncStatus>(hasServer ? 'loading' : 'off')
   const [joinFailed, setJoinFailed] = useState(false)
+  const [joinedExisting, setJoinedExisting] = useState(false)
   const [pricesDay, setPricesDay] = useState<string>()
   const [priceVersion, setPriceVersion] = useState(0)
   const reloadPrices = async () => {
@@ -66,6 +69,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         try {
           const h = await joinHome(code)
           d({ type: 'settings', patch: { onboarded: true } }) // the home already has its list
+          setJoinedExisting(true)
           setHome(h)
           return
         } catch {
@@ -93,8 +97,14 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       setStatus('synced')
       stop = await watchState(home, applyRemote)
       // Live prices; if nobody has checked today yet (daily job runs ~07:00), check now.
+      // CHECK_V bumps when the server starts collecting more (v2: shelf neighbours for backups).
+      const CHECK_V = '2'
       const day = await reloadPrices().catch(() => undefined)
-      if (day !== todayInBrazil() && (await refreshPricesNow()) === 'ok') await reloadPrices().catch(() => {})
+      const stale = day !== todayInBrazil() || localStorage.getItem('despensa:priceCheckV') !== CHECK_V
+      if (stale && (await refreshPricesNow()) === 'ok') {
+        localStorage.setItem('despensa:priceCheckV', CHECK_V)
+        await reloadPrices().catch(() => {})
+      }
     })().catch(() => setStatus('error'))
     return () => { cancelled = true; stop?.() }
   }, [home])
@@ -111,16 +121,17 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   }, [s, home])
 
   const value: HomeCtx = {
-    home, status, joinFailed, pricesDay, priceVersion,
+    home, status, joinFailed, joinedExisting, pricesDay, priceVersion,
     updatePrices: async () => {
       const r = await refreshPricesNow()
       if (r === 'ok') await reloadPrices().catch(() => {})
       return r
     },
-    startHome: async () => { setHome(await createHome()) },
+    startHome: async () => { setJoinedExisting(false); setHome(await createHome()) },
     join: async (code) => {
       const h = await joinHome(code)
       setJoinFailed(false)
+      setJoinedExisting(true)
       setHome(h)
     },
   }

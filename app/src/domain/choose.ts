@@ -82,7 +82,30 @@ export function chooseProduct(
       wrongSize: !!(refSize && size && size.base === refSize.base && (size.amount > refSize.amount * 2 || size.amount < refSize.amount / 2)),
     })
   }
-  const usable = opts.filter((o) => !o.blocked && !o.unavailable && !o.wrongSize)
+  let usable = opts.filter((o) => !o.blocked && !o.unavailable && !o.wrongSize)
+  // Backup: none of the need's own products can be bought → look on the same Krill shelf for a product
+  // with the need's first word in its name ("Requeijão…") and a similar pack size. It shows up as a
+  // swap the user must OK before the cart is filled.
+  if (!usable.length && item.sectionId) {
+    const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const words = plain(item.name).split(/\s+/).filter((w) => w.length > 2 && !/\d/.test(w))
+    const word = words[0] ?? ''
+    // Closest match first: "Requeijão cremoso" prefers another cremoso over a light one.
+    const matched = (name: string) => words.filter((w) => plain(name).includes(w)).length
+    const backups: Option[] = []
+    for (const product of Object.values(products)) {
+      if (product.sectionId !== item.sectionId || ids.includes(product.id) || !plain(product.name).includes(word)) continue
+      const tp = todayPrice(prices[product.id])
+      if (!tp || !product.available || product.discontinued) continue
+      const size = parseSize(product.name)
+      if (refSize && (!size || size.base !== refSize.base || size.amount > refSize.amount * 2 || size.amount < refSize.amount / 2)) continue
+      if (item.deny.includes(product.id) || (product.brandId && denyBrands.includes(product.brandId))) continue
+      backups.push({ product, price: tp.price, onSale: tp.onSale, perBase: size ? { value: tp.price / size.amount, base: size.base } : undefined })
+    }
+    const best = Math.max(0, ...backups.map((o) => matched(o.product.name)))
+    opts.push(...backups.filter((o) => matched(o.product.name) === best))
+    usable = opts.filter((o) => !o.blocked && !o.unavailable && !o.wrongSize)
+  }
   // Compare per kg/L/unit only when every usable option has a size in the same dimension.
   const byUnit = usable.length > 1 && usable.every((o) => o.perBase && o.perBase.base === usable[0].perBase!.base)
   const key = (o: Option) => (byUnit ? o.perBase!.value : o.price)

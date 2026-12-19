@@ -120,6 +120,9 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
     )
   }
 
+  // Real app on a phone that hasn't joined its home yet: never fall back to the old simulation.
+  if (hasServer && !home) return <div className="pad"><Card><p>{t.buyNeedsHome}</p></Card></div>
+
   if (!lines.length) return <div className="pad">{modeSwitch}<button className="btn ghost full" onClick={() => goCount('monthly')}>📋 {t.countMonthly}</button><p className="muted">{t.nothingToBuy}</p></div>
 
   if (phase === 'filling') {
@@ -147,7 +150,9 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
         <p className="banner ok">✓ {fmt(t.cartDoneText, { n: report.added.length })}</p>
         <div className="kpis">
           <div><small>{t.cartKrillTotal}</small><b>{brl(report.cart.total)}</b></div>
-          <div><small>{t.freeDelivery}</small><b>{report.cart.total >= threshold ? '✓' : brl(threshold - report.cart.total)}</b></div>
+          {report.cart.total >= threshold
+            ? <div><small>{t.delivery}</small><b className="okc">✓ {t.freeDeliveryOk}</b></div>
+            : <div><small>{t.freeDeliveryMissing}</small><b>{brl(threshold - report.cart.total)}</b></div>}
         </div>
         {problems.length > 0 && (
           <Card>
@@ -189,7 +194,9 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
         {fillError && <p className="banner warn">{fillError}</p>}
         <div className="kpis">
           <div><small>{t.estTotal}</small><b>{brl(okTotal)}</b></div>
-          <div><small>{t.freeDelivery}</small><b>{okTotal >= threshold ? '✓' : brl(threshold - okTotal)}</b></div>
+          {okTotal >= threshold
+            ? <div><small>{t.delivery}</small><b className="okc">✓ {t.freeDeliveryOk}</b></div>
+            : <div><small>{t.freeDeliveryMissing}</small><b>{brl(threshold - okTotal)}</b></div>}
         </div>
         {missingNeeds.length > 0 && (
           <Card>

@@ -1,4 +1,9 @@
-/** First-run walkthrough: language → how it works → address → Krill login → history import. */
+/**
+ * First-run walkthrough.
+ * Server build (the real app): language → how it works → your home (join with a code, or start one) →
+ *   if a NEW home: address → connect Krill → set up the list. A phone that joins gets the home's list.
+ * No-server build (old test version): the original demo steps.
+ */
 import { useEffect, useState } from 'react'
 import { ORDERS } from '../data/orders'
 import type { Lang } from '../domain/types'
@@ -7,6 +12,10 @@ import { useStore, useT } from '../state/store'
 import { ListEditor } from './ListEditor'
 import { AddressForm } from './AddressForm'
 import { useSwipe } from '../ui/common'
+import { hasServer } from '../sync/backend'
+import { useHome } from '../sync/home'
+import { HomeCard } from './HomeCard'
+import { KrillConnect } from './KrillConnect'
 
 export function Onboarding() {
   const { s, d } = useStore()
@@ -16,8 +25,9 @@ export function Onboarding() {
   const [connecting, setConnecting] = useState(false)
   const [imported, setImported] = useState(0) // simulated history import progress (orders read)
   const next = () => setStep(step + 1)
+  const { home, joinedExisting } = useHome()
 
-  const steps = [
+  const demoSteps = [
     <>
       <div className="ob-logo">🛒</div>
       <h1>{t.welcome}</h1>
@@ -79,14 +89,37 @@ export function Onboarding() {
       <ListEditor setup />
     </>,
   ]
+  const [langStep, howStep, addressStep, , , listStep] = demoSteps
+  const realSteps = [
+    langStep,
+    howStep,
+    <>
+      <h1>{t.homeTitle}</h1>
+      <p>{t.obHomeText}</p>
+      <HomeCard />
+    </>,
+    ...(joinedExisting ? [] : [
+      addressStep,
+      <>
+        <h1>{t.obKrillTitle}</h1>
+        <p>{t.obKrillText}</p>
+        <KrillConnect />
+        <p className="small muted">{t.obKrillLater}</p>
+      </>,
+      listStep,
+    ]),
+  ]
+  const steps = hasServer ? realSteps : demoSteps
   const last = step === steps.length - 1
   // Simulated history import: "reads" one order every 80 ms while the import step is shown.
   useEffect(() => {
-    if (step !== 4 || imported >= ORDERS.length) return
+    if (hasServer || step !== 4 || imported >= ORDERS.length) return
     const h = setTimeout(() => setImported((n) => n + 1), 80)
     return () => clearTimeout(h)
   }, [step, imported])
-  const blocked = (step === 3 && !loggedIn) || (step === 4 && imported < ORDERS.length)
+  const blocked = hasServer
+    ? step === 2 && !home // must join or start a home first
+    : (step === 3 && !loggedIn) || (step === 4 && imported < ORDERS.length)
   const forward = () => { if (!blocked && !last) next() }
   const swipe = useSwipe(forward, () => step > 0 && setStep(step - 1))
 

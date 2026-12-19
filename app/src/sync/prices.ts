@@ -9,8 +9,11 @@ import { DATA_DATE } from '../data/seed'
 import { PRICES, PRODUCTS } from '../state/store'
 import { api, supabase } from './backend'
 
-interface Row { product_id: number; day: string; price: number; offer_price: number | null; available: boolean }
-const CACHE = 'despensa:prices:v1'
+interface Row {
+  product_id: number; day: string; price: number; offer_price: number | null; available: boolean
+  name?: string; section_id?: number | null; brand_id?: number | null; image?: string | null
+}
+const CACHE = 'despensa:prices:v2' // v2: rows include name/section for shelf neighbours
 
 function readCache(): Row[] {
   try { return JSON.parse(localStorage.getItem(CACHE) ?? '[]') } catch { return [] }
@@ -21,8 +24,16 @@ function merge(rows: Row[]): string | undefined {
   let newest: string | undefined
   const latestDay: Record<number, string> = {}
   for (const r of rows) {
+    // Shelf neighbours the app hasn't seen before become products too: they are the backups when a
+    // usual product is out of stock (see chooseProduct), and always need the user's OK as a swap.
+    if (!PRODUCTS[r.product_id] && r.name && r.section_id) {
+      PRODUCTS[r.product_id] = {
+        id: r.product_id, name: r.name, dept: '', sectionId: r.section_id, brandId: r.brand_id ?? undefined,
+        image: r.image ?? undefined, available: r.available, discontinued: false, unit: 'UN',
+      }
+    }
     const product = PRODUCTS[r.product_id]
-    if (!product) continue // section neighbours: saved by the server for later, not used by the app yet
+    if (!product) continue
     const h = (PRICES[r.product_id] ??= [])
     if (h.some((p) => p.date === r.day && p.source === 'daily')) continue
     const list = Number(r.price)
@@ -44,14 +55,15 @@ export async function loadLivePrices(): Promise<string | undefined> {
   const cached = readCache()
   let newest = merge(cached)
   const since = cached.reduce((m, r) => (r.day > m ? r.day : m), DATA_DATE)
-  const ids = Object.keys(PRODUCTS).map(Number)
+  // Shelves of the products the app knows (neighbours are fetched by shelf, not by id).
+  const sections = [...new Set(Object.values(PRODUCTS).map((p) => p.sectionId).filter((x): x is number => !!x))]
   const fresh: Row[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase()
       .from('price_snapshots')
-      .select('product_id, day, price, offer_price, available')
+      .select('product_id, day, price, offer_price, available, name, section_id, brand_id, image')
       .gt('day', since)
-      .in('product_id', ids)
+      .in('section_id', sections)
       .order('day')
       .range(from, from + 999)
     if (error) throw error

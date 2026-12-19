@@ -25,7 +25,7 @@ function Freshness() {
     <Card>
       <div className="row">
         <span className={isToday ? 'okc' : ''}>{isToday ? '✓ ' + t.pricesToday : fmt(t.pricesFrom, { d: day.split('-').reverse().join('/') })}</span>
-        {hasServer && home && !isToday && (
+        {hasServer && home && (
           <button className="btn ghost" disabled={busy} onClick={async () => {
             setBusy(true); setMsg('')
             const r = await updatePrices()

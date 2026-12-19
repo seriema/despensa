@@ -25,9 +25,10 @@ async function refresh(admin: Admin, householdId: string, today: string): Promis
     for (let k = 0; k < ids.length; k += 5) {
       for (const p of await Promise.all(ids.slice(k, k + 5).map((id) => krill.product(id)))) if (p) seen.set(p.id, p)
     }
-    // …and their section neighbours for cheapest-brand needs (one listing per section).
+    // …and their section neighbours: alternatives for cheapest-brand needs, and backups when the usual
+    // product is out of stock (one listing per section).
     const sections = new Map<number, number>()
-    for (const i of items) if (i.match === 'cheapest' && i.sectionId && i.deptId) sections.set(i.sectionId, i.deptId)
+    for (const i of items) if (i.sectionId && i.deptId) sections.set(i.sectionId, i.deptId)
     for (const [sectionId, deptId] of sections) for (const p of await krill.section(deptId, sectionId)) seen.set(p.id, p)
   } catch (e) {
     if (e instanceof KrillAuthError) {

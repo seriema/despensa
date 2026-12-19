@@ -8,6 +8,8 @@ import { Buy } from './screens/Buy'
 import { Prices } from './screens/Prices'
 import { Settings } from './screens/Settings'
 import { HomeProvider, useHome } from './sync/home'
+import { hasServer } from './sync/backend'
+import { fmt } from './i18n'
 
 type Tab = 'home' | 'count' | 'buy' | 'prices' | 'settings'
 
@@ -36,6 +38,7 @@ function Shell() {
         <b>{t.appName}</b>
         <small>{tabs.find((x) => x[0] === tab)?.[2]}</small>
       </header>
+      {!hasServer && <p className="banner warn" style={{ margin: 8 }}>{fmt(t.oldVersion, { url: 'despensa-tawny-seven.vercel.app' })}</p>}
       <main key={priceVersion /* live prices arrived: recompute every screen */}>
         {tab === 'home' && <Home go={setTab} />}
         {tab === 'count' && <Inventory onDone={() => setTab('buy')} />}
