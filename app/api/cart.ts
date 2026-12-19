@@ -3,8 +3,8 @@
  * Body: { lines: [{ productId, qty }] }. Adds to whatever is already in the cart (shared with the
  * website). Never places an order: the household opens Krill, checks the cart and pays there.
  */
-import { db, json, krillFor, member } from '../server/lib'
-import { KrillAuthError } from '../server/krill'
+import { db, json, krillFor, member } from '../server/lib.js'
+import { KrillAuthError } from '../server/krill.js'
 
 export async function POST(req: Request) {
   const admin = db()

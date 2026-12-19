@@ -5,8 +5,8 @@
  * day in price_snapshots (prices are the store's, so rows are shared across households).
  * Safe to run more than once a day: rows are upserted.
  */
-import { db, isCron, json, krillFor } from '../server/lib'
-import { KrillAuthError, type KrillProduct } from '../server/krill'
+import { db, isCron, json, krillFor } from '../server/lib.js'
+import { KrillAuthError, type KrillProduct } from '../server/krill.js'
 
 interface ListItem { active: boolean; productIds: number[]; match: 'cheapest' | 'exact'; sectionId?: number }
 interface Catalog { [productId: string]: { deptId?: number; sectionId?: number } }

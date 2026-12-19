@@ -3,7 +3,7 @@
  * Needs no login: without a token Krill should reply 401 "Token not provided" as JSON. That reply
  * proves the server can reach the API. A timeout, HTML block page or 403 from a firewall would not.
  */
-import { json } from '../server/lib'
+import { json } from '../server/lib.js'
 
 export async function GET() {
   const started = Date.now()

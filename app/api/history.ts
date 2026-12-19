@@ -2,8 +2,8 @@
  * GET /api/history – the household's Krill online order history, for the first-run import
  * (starting list, targets, price history). Compact shape; cancelled orders dropped.
  */
-import { db, json, krillFor, member } from '../server/lib'
-import { KrillAuthError } from '../server/krill'
+import { db, json, krillFor, member } from '../server/lib.js'
+import { KrillAuthError } from '../server/krill.js'
 
 export async function GET(req: Request) {
   const admin = db()

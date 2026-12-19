@@ -11,7 +11,7 @@
 process.env.TZ = 'America/Sao_Paulo'
 
 import { createClient } from '@supabase/supabase-js'
-import { KrillClient } from './krill'
+import { KrillClient } from './krill.js'
 
 export function db() {
   const url = process.env.SUPABASE_URL
