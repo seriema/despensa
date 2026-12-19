@@ -7,6 +7,7 @@ import { Inventory } from './screens/Inventory'
 import { Buy } from './screens/Buy'
 import { Prices } from './screens/Prices'
 import { Settings } from './screens/Settings'
+import { HomeProvider } from './sync/home'
 
 type Tab = 'home' | 'count' | 'buy' | 'prices' | 'settings'
 
@@ -56,7 +57,9 @@ function Shell() {
 export default function App() {
   return (
     <StoreProvider>
-      <Shell />
+      <HomeProvider>
+        <Shell />
+      </HomeProvider>
     </StoreProvider>
   )
 }

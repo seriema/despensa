@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useT } from '../state/store'
 import { connectKrill, disconnectKrill, hasServer, krillStatus, type KrillStatus } from '../sync/backend'
+import { useHome } from '../sync/home'
 
 /**
  * Settings card: connect the household's Krill account to the server, once.
@@ -9,6 +10,7 @@ import { connectKrill, disconnectKrill, hasServer, krillStatus, type KrillStatus
  */
 export function KrillConnect() {
   const t = useT()
+  const { home } = useHome()
   const [status, setStatus] = useState<KrillStatus | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
@@ -17,10 +19,14 @@ export function KrillConnect() {
   const [msg, setMsg] = useState('')
 
   const refresh = () => krillStatus().then((s) => { setStatus(s); setFailed(false) }).catch(() => setFailed(true))
-  useEffect(() => { if (hasServer) refresh() }, [])
+  useEffect(() => { if (hasServer && home) refresh() }, [home])
 
   if (!hasServer) {
     return <div className="row"><span>{t.krillAccount}</span><span className="muted small">{t.krillNoServer}</span></div>
+  }
+
+  if (!home) {
+    return <div className="row"><span>{t.krillAccount}</span><span className="muted small">{t.krillNeedsHome}</span></div>
   }
 
   const submit = async () => {

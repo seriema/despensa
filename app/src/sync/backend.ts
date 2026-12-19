@@ -30,12 +30,68 @@ async function ensureSession(): Promise<string> {
   return d.session.access_token
 }
 
-/** Makes sure this phone belongs to a household (creates one the first time). Returns its id. */
-export async function ensureHousehold(): Promise<string> {
+async function myUserId(): Promise<string> {
+  await ensureSession()
+  const { data } = await sb().auth.getSession()
+  return data.session!.user.id
+}
+
+/** The household ("home") this phone belongs to, or null if it hasn't joined or created one yet. */
+export async function myHome(): Promise<string | null> {
+  const uid = await myUserId()
+  const { data, error } = await sb().from('members').select('household_id').eq('user_id', uid).maybeSingle()
+  if (error) throw error
+  return data?.household_id ?? null
+}
+
+/** Creates a new home with this phone as its first member (returns the existing one if already in one). */
+export async function createHome(): Promise<string> {
   await ensureSession()
   const { data, error } = await sb().rpc('create_household')
   if (error) throw error
   return data as string
+}
+
+/** A 6-character code (valid 14 days, single use) that lets another phone join this home. */
+export async function createInvite(): Promise<string> {
+  const { data, error } = await sb().rpc('create_invite')
+  if (error) throw error
+  return data as string
+}
+
+export async function joinHome(code: string): Promise<string> {
+  await ensureSession()
+  const { data, error } = await sb().rpc('join_household', { p_code: code })
+  if (error) throw new Error(error.message.includes('invalid') ? 'invalid' : error.message)
+  return data as string
+}
+
+// ---- shared state document ----------------------------------------------------
+
+/** The home's shared state (one jsonb document), or null if nobody has saved one yet. */
+export async function pullState(home: string): Promise<{ doc: unknown; updatedAt: string } | null> {
+  const { data, error } = await sb().from('state').select('doc, updated_at').eq('household_id', home).maybeSingle()
+  if (error) throw error
+  return data ? { doc: data.doc, updatedAt: data.updated_at } : null
+}
+
+export async function pushState(home: string, doc: unknown) {
+  const uid = await myUserId()
+  const { error } = await sb().from('state').upsert({ household_id: home, doc, updated_at: new Date().toISOString(), updated_by: uid })
+  if (error) throw error
+}
+
+/** Calls onChange when the OTHER phone saves the home's state. Returns an unsubscribe function. */
+export async function watchState(home: string, onChange: (doc: unknown) => void): Promise<() => void> {
+  const uid = await myUserId()
+  const ch = sb()
+    .channel('state:' + home)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'state', filter: `household_id=eq.${home}` }, (p) => {
+      const row = p.new as { doc?: unknown; updated_by?: string }
+      if (row?.doc && row.updated_by !== uid) onChange(row.doc)
+    })
+    .subscribe()
+  return () => { sb().removeChannel(ch) }
 }
 
 /** Calls one of our /api functions with this phone's login. */
@@ -53,7 +109,6 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 export interface KrillStatus { connected: boolean; needsReconnect: boolean; connectedAt: string | null }
 
 export async function krillStatus(): Promise<KrillStatus> {
-  await ensureHousehold()
   const r = await api<KrillStatus>('krill')
   if (r.status !== 200) throw new Error('status ' + r.status)
   return r.data
@@ -61,7 +116,6 @@ export async function krillStatus(): Promise<KrillStatus> {
 
 /** Sends the pasted token to the server, which checks it with Krill before saving. */
 export async function connectKrill(token: string): Promise<'ok' | 'bad-format' | 'rejected' | 'error'> {
-  await ensureHousehold()
   const r = await api<{ error?: string }>('krill', { method: 'POST', body: { token } })
   if (r.status === 200) return 'ok'
   if (r.status === 400) return 'bad-format'

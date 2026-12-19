@@ -7,6 +7,8 @@ import { Card, Modal } from '../ui/common'
 import { ListEditor } from './ListEditor'
 import { AddressForm } from './AddressForm'
 import { KrillConnect } from './KrillConnect'
+import { HomeCard } from './HomeCard'
+import { hasServer } from '../sync/backend'
 
 /** Backup file format. `schema` lets future versions (incl. the Android app) migrate old files. */
 interface Backup { app: 'despensa'; schema: number; exportedAt: string; state: State }
@@ -92,6 +94,8 @@ export function Settings() {
           <input className="input num" type="number" value={s.settings.alertThresholdPct} onChange={(e) => set({ alertThresholdPct: +e.target.value || 0 })} />
         </label>
       </Card>
+
+      {hasServer && <Card><HomeCard /></Card>}
 
       <Card>
         <KrillConnect />
