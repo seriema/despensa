@@ -49,6 +49,20 @@ export interface FillReport {
 
 const num = (v: unknown) => (v == null || v === '' ? null : Number(v))
 
+/** Krill lists come as an array, or wrapped ({ produtos: [...] } / { itens: [...] }) depending on the endpoint. */
+function productList(data: any): any[] | null {
+  if (Array.isArray(data)) return data
+  for (const k of ['produtos', 'itens', 'items', 'data']) if (Array.isArray(data?.[k])) return data[k]
+  return null
+}
+
+/** Keys and types of a JSON value, two levels deep (never values) – safe to show in diagnostics. */
+function shapeOf(v: any, depth = 0): string {
+  if (Array.isArray(v)) return `[${v.length}]${v.length && depth < 1 ? shapeOf(v[0], depth + 1) : ''}`
+  if (v && typeof v === 'object') return depth > 1 ? '{…}' : `{${Object.keys(v).slice(0, 15).map((k) => k + ':' + shapeOf(v[k], depth + 1)).join(',')}}`
+  return typeof v
+}
+
 export class KrillClient {
   constructor(
     private token: string,
@@ -106,12 +120,17 @@ export class KrillClient {
     const out: KrillProduct[] = []
     for (let page = 1; page <= maxPages; page++) {
       const r = await this.call(`${CD}classificacoes_mercadologicas/departamentos/${deptId}/produtos?page=${page}&secao=${sectionId}`)
-      if (!r.ok || !Array.isArray(r.data)) break
-      out.push(...r.data.map((p: any) => this.toProduct(p)))
-      if (r.data.length < 20) break
+      this.lastSectionReply = { status: r.status, ok: r.ok, shape: shapeOf(r.data), error: r.error }
+      const list = productList(r.data)
+      if (!r.ok || !list) break
+      out.push(...list.map((p: any) => this.toProduct(p)))
+      if (list.length < 20) break
     }
     return out
   }
+
+  /** What Krill answered to the last section call (status + JSON shape, no content) – for diagnostics. */
+  lastSectionReply?: { status: number; ok: boolean; shape: string; error?: string }
 
   /** Order history pages (online orders only – in-store purchases are not in Krill's history). */
   async orders(page = 1): Promise<any[]> {

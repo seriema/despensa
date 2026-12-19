@@ -12,7 +12,8 @@ interface ListItem { active: boolean; productIds: number[]; match: 'cheapest' | 
 type Admin = ReturnType<typeof db>
 
 /** Today's prices for one household's list (+ section neighbours); returns how many were saved. */
-async function refresh(admin: Admin, householdId: string, today: string): Promise<number | 'reconnect' | 'not connected'> {
+interface Diag { sections: number; sectionProducts: number; listProducts: number; missing: number[]; sectionReply?: unknown }
+async function refresh(admin: Admin, householdId: string, today: string, diag?: Diag): Promise<number | 'reconnect' | 'not connected'> {
   const krill = await krillFor(admin, householdId)
   if (!krill) return 'not connected'
   const { data: st } = await admin.from('state').select('doc').eq('household_id', householdId).maybeSingle()
@@ -29,7 +30,17 @@ async function refresh(admin: Admin, householdId: string, today: string): Promis
     // product is out of stock (one listing per section).
     const sections = new Map<number, number>()
     for (const i of items) if (i.sectionId && i.deptId) sections.set(i.sectionId, i.deptId)
-    for (const [sectionId, deptId] of sections) for (const p of await krill.section(deptId, sectionId)) seen.set(p.id, p)
+    const listCount = seen.size
+    let fromSections = 0
+    for (const [sectionId, deptId] of sections) {
+      const got = await krill.section(deptId, sectionId)
+      fromSections += got.length
+      for (const p of got) seen.set(p.id, p)
+    }
+    if (diag) Object.assign(diag, {
+      sections: sections.size, sectionProducts: fromSections, listProducts: listCount,
+      missing: ids.filter((id) => !seen.has(id)), sectionReply: krill.lastSectionReply,
+    })
   } catch (e) {
     if (e instanceof KrillAuthError) {
       await admin.from('krill_sessions').update({ needs_reconnect: true }).eq('household_id', householdId)
@@ -66,9 +77,10 @@ export async function POST(req: Request) {
   const admin = db()
   try {
     const { householdId } = await member(req, admin)
-    const r = await refresh(admin, householdId, todaySP())
+    const diag = {} as Diag
+    const r = await refresh(admin, householdId, todaySP(), diag)
     if (r === 'not connected' || r === 'reconnect') return json({ error: r }, 409)
-    return json({ ok: true, day: todaySP(), prices: r })
+    return json({ ok: true, day: todaySP(), prices: r, diag })
   } catch (e) {
     if (e instanceof Response) return e
     return json({ error: String(e) }, 500)
