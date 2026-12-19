@@ -171,8 +171,19 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
   there is no /carrinho page). Filling is idempotent: each product ends at max(cart, list). Tested on the real
   cart (the household's Krill account is Alice's) 2026-12-19: 26 products / 40 units, Krill total R$ 498,88 =
   the app's estimate exactly; cart emptied again afterwards.
-  Next: history import via /api/history (refresh order history + "last bought"), replace the demo onboarding
-  steps, owner imports his real backup, invite Alice.
+  2026-12-19 evening – test battery (docs/TESTING.md): 55 automated tests (fake Krill, API with fake DB, logic,
+  two-phone sync) now run on every build. Browser run on the live app: 1–14, 22, 24 pass; 15–16 passed earlier
+  (live fill = app estimate exactly); 17–20 covered by automated tests (not repeated live: Alice's cart holds
+  the owner's own fill from his phone); 21, 23, 25 not run yet.
+  Bugs found and fixed: (a) every deploy after adding tests failed on Vercel (Node's own localStorage shadows
+  jsdom's) – fixed + Node pinned to 22; (b) a second price check the same day never reached phones (gt → gte,
+  same-day points replaced); (c) out-of-stock backups picked an imitation ("Produto cremoso… requeijão"),
+  flavours/light or 2× smaller packs – now same product type, no new variant words, size within ±25 %;
+  (d) the old GitHub Pages version still ran the prototype – now only "Despensa has moved" + backup export;
+  (e) doubled title in the tutorial. Real onboarding (home → address → Krill → list) replaces the demo steps.
+  Live order history: /api/history once a day (~7 s), new orders merge into spending and "last bought".
+  The test origin despensa-git-main-seriema.vercel.app is an extra anonymous member of the home.
+  Next: owner imports his real backup (or counts), invite Alice, check the daily job next morning (case 25).
 
 ## 9. Open questions
 
