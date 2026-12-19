@@ -1,8 +1,9 @@
 /**
  * Shopping list = target − counted stock (+ manual top-ups). For each need the app shows which
  * product it will buy (cheapest allowed + available) and why.
- * "Fill Krill cart" is simulated in the prototype; the real version uses the Krill cart API
- * (docs/KRILL_API.md) and then shows this same review screen. The user always confirms.
+ * Flow: list → review (answer every product swap) → confirm → the server fills the real Krill cart
+ * (/api/cart) → result + "Open Krill cart". The app never orders: the user checks out on Krill.
+ * Builds without a server keep the old simulation.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { ROOMS, type Item } from '../domain/types'
@@ -11,11 +12,17 @@ import { isShortLife } from '../domain/suggest'
 import { PRICES, PRODUCTS, buyOf, choiceFor, lastBoughtOf, lineOf, useStore, useT } from '../state/store'
 import { fmt } from '../i18n'
 import { Card, Modal, ProductImg, Stepper, brl, pct } from '../ui/common'
+import { KRILL_CART_URL, fillKrillCart, hasServer, type FillReport } from '../sync/backend'
+import { useHome } from '../sync/home'
 
 export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void }) {
   const { s, d } = useStore()
   const t = useT()
-  const [phase, setPhase] = useState<'list' | 'filling' | 'review'>('list')
+  const [phase, setPhase] = useState<'list' | 'filling' | 'review' | 'done'>('list')
+  const [report, setReport] = useState<FillReport | null>(null)
+  const [fillError, setFillError] = useState('')
+  const { home } = useHome()
+  const live = hasServer && !!home
   const [progress, setProgress] = useState(0)
   const [confirm, setConfirm] = useState(false)
   const [toast, setToast] = useState('')
@@ -49,12 +56,32 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
     })
     .slice(0, 6)
 
+  // Simulation (no server): fake progress, then the review screen.
   useEffect(() => {
-    if (phase !== 'filling') return
+    if (live || phase !== 'filling') return
     if (progress >= lines.length) return setPhase('review')
     const h = setTimeout(() => setProgress((p) => p + 1), 90)
     return () => clearTimeout(h)
-  }, [phase, progress, lines.length])
+  }, [live, phase, progress, lines.length])
+
+  /** The real fill: chosen product + quantity for every line that has a product. */
+  const fillNow = async () => {
+    setPhase('filling')
+    setFillError('')
+    const want = lines.flatMap((i) => {
+      const c = choiceFor(s, i).chosen
+      const qty = lineOf(s, i).qty
+      return c && qty > 0 ? [{ productId: c.product.id, qty }] : []
+    })
+    const r = await fillKrillCart(want)
+    if (typeof r === 'string') {
+      setFillError(r === 'not-connected' ? t.pricesNeedKrill : r === 'too-many' ? t.cartTooMany : t.krillError)
+      setPhase('review')
+    } else {
+      setReport(r)
+      setPhase('done')
+    }
+  }
 
   const modeSwitch = (
     <div className="seg mode-seg">
@@ -100,8 +127,37 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
       <div className="pad center-col">
         <div className="spinner" />
         <h3>{t.filling}</h3>
-        <p className="muted">{progress} / {lines.length}</p>
-        <p className="small">{lines[Math.min(progress, lines.length - 1)].name}</p>
+        {!live && <p className="muted">{progress} / {lines.length}</p>}
+        {!live && <p className="small">{lines[Math.min(progress, lines.length - 1)].name}</p>}
+        {live && <p className="muted small">{fmt(t.cartFillingN, { n: lines.length })}</p>}
+      </div>
+    )
+  }
+
+  if (phase === 'done' && report) {
+    const name = (id: number) => PRODUCTS[id]?.name ?? report.cart.lines.find((l) => l.productId === id)?.name ?? '#' + id
+    const problems = [
+      ...report.unavailable.map((x) => ({ id: x.productId, why: t.cartOutOfStock })),
+      ...report.failed.map((x) => ({ id: x.productId, why: t.cartFailed })),
+      ...report.clamped.map((x) => ({ id: x.productId, why: fmt(t.cartClamped, { n: x.set }) })),
+    ]
+    return (
+      <div className="pad">
+        <h2>{t.cartDoneTitle}</h2>
+        <p className="banner ok">✓ {fmt(t.cartDoneText, { n: report.added.length })}</p>
+        <div className="kpis">
+          <div><small>{t.cartKrillTotal}</small><b>{brl(report.cart.total)}</b></div>
+          <div><small>{t.freeDelivery}</small><b>{report.cart.total >= threshold ? '✓' : brl(threshold - report.cart.total)}</b></div>
+        </div>
+        {problems.length > 0 && (
+          <Card>
+            <h4>⚠ {t.cartProblems}</h4>
+            {problems.map((x, k) => <div key={k} className="row small"><span className="nm">{name(x.id)}</span><span className="muted">{x.why}</span></div>)}
+          </Card>
+        )}
+        <a className="btn primary big full" href={KRILL_CART_URL} target="_blank" rel="noreferrer">{t.openCart}</a>
+        <p className="small muted center">{t.cartYouOrder}</p>
+        <button className="link center" onClick={() => { setPhase('list'); setReport(null) }}>‹ {t.back}</button>
       </div>
     )
   }
@@ -128,7 +184,9 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
     return (
       <div className="pad">
         <h2>{t.cartReview}</h2>
-        <p className="banner ok">✓ {t.cartReady}</p>
+        {!live && <p className="banner ok">✓ {t.cartReady}</p>}
+        {live && <p className="small muted">{t.cartReviewHint}</p>}
+        {fillError && <p className="banner warn">{fillError}</p>}
         <div className="kpis">
           <div><small>{t.estTotal}</small><b>{brl(okTotal)}</b></div>
           <div><small>{t.freeDelivery}</small><b>{okTotal >= threshold ? '✓' : brl(threshold - okTotal)}</b></div>
@@ -188,17 +246,17 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
         )}
         {/* Checkout waits until every swap is answered – otherwise a wrong product only shows up at the door. */}
         <button className="btn primary big full" disabled={pending.length > 0} onClick={() => setConfirm(true)}>
-          {pending.length > 0 ? fmt(t.reviewSwapsFirst, { n: pending.length }) : t.openCheckout}
+          {pending.length > 0 ? fmt(t.reviewSwapsFirst, { n: pending.length }) : live ? `🛒 ${t.fillCart} · ${brl(okTotal)}` : t.openCheckout}
         </button>
         <button className="link center" onClick={() => { setPhase('list'); setProgress(0) }}>‹ {t.back}</button>
-        <p className="small muted center">{t.prototypeNote}</p>
+        {!live && <p className="small muted center">{t.prototypeNote}</p>}
         {confirm && (
           <Modal onClose={() => setConfirm(false)}>
-            <h3>{t.confirmTitle}</h3>
-            <p>{t.confirmText}</p>
+            <h3>{live ? t.cartConfirmTitle : t.confirmTitle}</h3>
+            <p>{live ? fmt(t.cartConfirmText, { n: lines.filter((i) => choice(i).chosen).length }) : t.confirmText}</p>
             <div className="row gap">
               <button className="btn ghost" onClick={() => setConfirm(false)}>{t.cancel}</button>
-              <button className="btn primary" onClick={() => { setConfirm(false); setToast(t.prototypeNote) }}>{t.confirm}</button>
+              <button className="btn primary" onClick={() => { setConfirm(false); if (live) fillNow(); else setToast(t.prototypeNote) }}>{live ? t.fillCart : t.confirm}</button>
             </div>
           </Modal>
         )}
@@ -260,7 +318,7 @@ export function Buy({ goCount }: { goCount: (scope: 'monthly' | 'fresh') => void
         </Card>
       )}
 
-      <button className="btn primary big full sticky" onClick={() => { setProgress(0); setPhase('filling') }}>🛒 {t.fillCart} · {brl(total)}</button>
+      <button className="btn primary big full sticky" onClick={() => { setProgress(0); setPhase(live ? 'review' : 'filling') }}>🛒 {live ? t.reviewAndFill : t.fillCart} · {brl(total)}</button>
     </div>
   )
 }

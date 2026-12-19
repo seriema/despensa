@@ -149,8 +149,9 @@ export class KrillClient {
 
   /**
    * Put a shopping list into the household's Krill cart. The cart is shared with the website and the
-   * household's own manual edits, so this ADDS to what is already there instead of overwriting it.
-   * Never places an order: the household finishes checkout on Krill themselves.
+   * household's own manual edits, so lines already there are never lowered or removed: each product ends
+   * up at max(what's in the cart, what the list wants). That also makes pressing "Fill cart" twice safe
+   * (no doubled quantities). Never places an order: the household finishes checkout on Krill themselves.
    */
   async fillCart(list: { productId: number; qty: number }[]): Promise<FillReport> {
     const report: FillReport = { added: [], unavailable: [], clamped: [], failed: [], cart: await this.cart() }
@@ -159,7 +160,8 @@ export class KrillClient {
       if (!p) { report.failed.push({ productId: want.productId, reason: 'no longer sold' }); continue }
       if (!p.available) { report.unavailable.push({ productId: p.id, reason: 'out of stock' }); continue }
       const line = report.cart.lines.find((l) => l.productId === p.id)
-      let target = (line?.qty ?? 0) + want.qty
+      let target = Math.max(line?.qty ?? 0, want.qty)
+      if (line && line.qty >= want.qty) { report.added.push({ productId: p.id, qty: line.qty }); continue } // already enough
       target = Math.max(target, p.qtyMin || 1)
       if (target > p.qtyMax) { report.clamped.push({ productId: p.id, requested: target, set: p.qtyMax }); target = p.qtyMax }
       const r = await this.setQty(p.id, target, line?.itemId)

@@ -129,3 +129,23 @@ export async function connectKrill(token: string): Promise<'ok' | 'bad-format' |
 export async function disconnectKrill() {
   await api('krill', { method: 'DELETE' })
 }
+
+export interface FillReport {
+  added: { productId: number; qty: number }[]
+  unavailable: { productId: number; reason: string }[]
+  clamped: { productId: number; requested: number; set: number }[]
+  failed: { productId: number; reason: string }[]
+  cart: { total: number; units: number; minOrder: number | null; lines: { productId: number; qty: number; name: string }[] }
+}
+
+/** Puts the list into the home's Krill cart (server side). Never orders anything. */
+export async function fillKrillCart(lines: { productId: number; qty: number }[]): Promise<FillReport | 'not-connected' | 'too-many' | 'error'> {
+  const r = await api<FillReport & { error?: string }>('cart', { method: 'POST', body: { lines } }).catch(() => ({ status: 0, data: {} as FillReport & { error?: string } }))
+  if (r.status === 200) return r.data
+  if (r.status === 409) return 'not-connected'
+  if (r.status === 400 && /50/.test(r.data.error ?? '')) return 'too-many'
+  return 'error'
+}
+
+/** Krill's site. The cart is a side panel (cart icon, top right) – there is no separate cart page. */
+export const KRILL_CART_URL = 'https://www.lojasredekrill.com.br/'

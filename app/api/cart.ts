@@ -1,7 +1,7 @@
 /**
  * POST /api/cart – fill the household's Krill cart with the shopping list.
- * Body: { lines: [{ productId, qty }] }. Adds to whatever is already in the cart (shared with the
- * website). Never places an order: the household opens Krill, checks the cart and pays there.
+ * Body: { lines: [{ productId, qty }] }. Keeps whatever is already in the cart (shared with the
+ * website): each product ends at max(cart, list). Never places an order: the household opens Krill, checks the cart and pays there.
  */
 import { db, json, krillFor, member } from '../server/lib.js'
 import { KrillAuthError } from '../server/krill.js'
