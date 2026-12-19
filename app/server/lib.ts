@@ -3,8 +3,10 @@
  * see vercel.json). Secrets come from Vercel environment variables, never from the repo.
  *
  *   SUPABASE_URL          – the Despensa Supabase project URL
- *   SUPABASE_SECRET_KEY   – service key (server only; bypasses row-level security)
- *   CRON_SECRET           – Vercel sends it as "Authorization: Bearer …" on cron calls
+ *   SUPABASE_SECRET_KEY   – service key (server only; bypasses row-level security).
+ *                           SUPABASE_SERVICE_ROLE_KEY also works: that is the name the
+ *                           Vercel–Supabase integration sets automatically.
+ *   CRON_SECRET           – Vercel sends it as "Authorization: Bearer …" on cron calls (recommended)
  */
 process.env.TZ = 'America/Sao_Paulo'
 
@@ -13,8 +15,8 @@ import { KrillClient } from './krill'
 
 export function db() {
   const url = process.env.SUPABASE_URL
-  const key = process.env.SUPABASE_SECRET_KEY
-  if (!url || !key) throw new Error('missing SUPABASE_URL or SUPABASE_SECRET_KEY')
+  const key = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new Error('missing SUPABASE_URL or SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY')
   return createClient(url, key, { auth: { persistSession: false } })
 }
 export type Db = ReturnType<typeof db>
@@ -22,10 +24,15 @@ export type Db = ReturnType<typeof db>
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-/** Cron endpoints: only Vercel's scheduler (with CRON_SECRET) may call them. */
+/**
+ * Cron endpoints: only Vercel's scheduler may call them. With CRON_SECRET set (recommended) the
+ * Bearer header is required. Without it we fall back to Vercel's cron user-agent – spoofable, but the
+ * only cron job (/api/prices) just refreshes public prices once, so the worst case is an extra refresh.
+ */
 export function isCron(req: Request) {
   const secret = process.env.CRON_SECRET
-  return !!secret && req.headers.get('authorization') === `Bearer ${secret}`
+  if (secret) return req.headers.get('authorization') === `Bearer ${secret}`
+  return (req.headers.get('user-agent') ?? '').startsWith('vercel-cron')
 }
 
 /**
