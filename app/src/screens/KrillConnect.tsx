@@ -40,6 +40,7 @@ export function KrillConnect() {
         {failed ? <span className="muted small">{t.krillError}</span>
           : !status ? <span className="muted small">…</span>
           : good ? <span className="okc">✓ {t.connected}</span>
+          : open ? null
           : <button className="btn primary" onClick={() => setOpen(true)}>{status.connected ? t.krillReconnect : t.krillConnect}</button>}
       </div>
       {good && !open && (
