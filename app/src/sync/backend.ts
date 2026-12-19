@@ -1,0 +1,74 @@
+/**
+ * Connection to the Despensa server: Supabase (sign-in, household) and our own /api functions on Vercel.
+ *
+ * The Supabase URL and publishable key come from the build environment. On Vercel the Supabase
+ * integration sets NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (vite.config.ts lets
+ * that prefix through). The publishable key is meant to ship in apps; row-level security decides what
+ * each device may see. Builds without these (GitHub Pages, local dev) simply have no server features.
+ */
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+const URL_ = import.meta.env.NEXT_PUBLIC_SUPABASE_URL as string | undefined
+const KEY = import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY as string | undefined
+
+/** True when this build can talk to the server (the Vercel deployment). */
+export const hasServer = !!(URL_ && KEY)
+
+let client: SupabaseClient | undefined
+function sb(): SupabaseClient {
+  if (!hasServer) throw new Error('no server in this build')
+  if (!client) client = createClient(URL_!, KEY!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'despensa.auth' } })
+  return client
+}
+
+/** Anonymous login for this phone (kept in localStorage), created on first use. */
+async function ensureSession(): Promise<string> {
+  const { data } = await sb().auth.getSession()
+  if (data.session) return data.session.access_token
+  const { data: d, error } = await sb().auth.signInAnonymously()
+  if (error || !d.session) throw error ?? new Error('sign-in failed')
+  return d.session.access_token
+}
+
+/** Makes sure this phone belongs to a household (creates one the first time). Returns its id. */
+export async function ensureHousehold(): Promise<string> {
+  await ensureSession()
+  const { data, error } = await sb().rpc('create_household')
+  if (error) throw error
+  return data as string
+}
+
+/** Calls one of our /api functions with this phone's login. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; data: T }> {
+  const token = await ensureSession()
+  const res = await fetch('/api/' + path, {
+    method: init.method ?? 'GET',
+    headers: { Authorization: `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+  })
+  const data = (await res.json().catch(() => ({}))) as T
+  return { status: res.status, data }
+}
+
+export interface KrillStatus { connected: boolean; needsReconnect: boolean; connectedAt: string | null }
+
+export async function krillStatus(): Promise<KrillStatus> {
+  await ensureHousehold()
+  const r = await api<KrillStatus>('krill')
+  if (r.status !== 200) throw new Error('status ' + r.status)
+  return r.data
+}
+
+/** Sends the pasted token to the server, which checks it with Krill before saving. */
+export async function connectKrill(token: string): Promise<'ok' | 'bad-format' | 'rejected' | 'error'> {
+  await ensureHousehold()
+  const r = await api<{ error?: string }>('krill', { method: 'POST', body: { token } })
+  if (r.status === 200) return 'ok'
+  if (r.status === 400) return 'bad-format'
+  if (r.status === 401 && r.data.error === 'krill rejected') return 'rejected'
+  return 'error'
+}
+
+export async function disconnectKrill() {
+  await api('krill', { method: 'DELETE' })
+}

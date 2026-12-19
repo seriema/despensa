@@ -6,6 +6,7 @@ import { fmt, type Strings } from '../i18n'
 import { Card, Modal } from '../ui/common'
 import { ListEditor } from './ListEditor'
 import { AddressForm } from './AddressForm'
+import { KrillConnect } from './KrillConnect'
 
 /** Backup file format. `schema` lets future versions (incl. the Android app) migrate old files. */
 interface Backup { app: 'despensa'; schema: number; exportedAt: string; state: State }
@@ -93,7 +94,7 @@ export function Settings() {
       </Card>
 
       <Card>
-        <div className="row"><span>{t.krillAccount}</span><span className="okc">✓ {t.connected}</span></div>
+        <KrillConnect />
       </Card>
 
       <Card>
