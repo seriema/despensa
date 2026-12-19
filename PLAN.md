@@ -162,8 +162,12 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
   second origin (despensa-git-main-seriema.vercel.app, now an extra anonymous member of the home): changes
   arrive both ways within seconds, language stays per device. The home's state is still demo data until the
   owner imports his real backup from the old GitHub Pages version.
-  Next: "Fill cart" via /api/cart, history import via /api/history, replace the demo connect/import steps
-  in onboarding (new phone without a link: start home or join with code).
+  Live prices: POST /api/prices (member) runs the price check for the caller's home; the app runs it on open
+  if no check today yet, merges price_snapshots into PRICES/PRODUCTS (cached on the phone) and re-renders.
+  Items got deptId (migrate fills it) so the server can list sections. First run 2026-12-19: 52 of 57 list
+  products priced (the other 5 are discontinued), 2 unavailable, 4 on offer. Prices tab shows freshness.
+  Next: real "Fill cart" via /api/cart (first test writes to the real, website-shared cart – ask first),
+  history import via /api/history, replace the demo connect/import steps in onboarding.
 
 ## 9. Open questions
 
