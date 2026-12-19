@@ -147,9 +147,12 @@ Acém R$ 15.50 → 22.50. Raw extract: `data/staples.txt`.
 - 2026-12-19: switched to PWA + server (Vercel gru1 + Supabase), modelled on Casa Rio. Server Krill client,
   /api/check, /api/prices (cron), /api/cart, /api/history and the Supabase schema written and type-checked;
   not deployed yet. Later the same day: Supabase project "despensa" created (sa-east-1, org Casa Rio),
-  migration 0001 run, anonymous sign-ins on; Vercel project "despensa" created (root app/, deploys from main).
-  Next: Supabase env vars in Vercel, run /api/check from São Paulo, connect Krill once,
-  client-side sync + "Fill cart" calling /api/cart.
+  migration 0001 run, anonymous sign-ins on; Vercel project "despensa" created (root app/, deploys from main,
+  https://despensa-tawny-seven.vercel.app – despensa.vercel.app belongs to someone else). Supabase–Vercel
+  integration linked (despensa only) so env vars are managed by Supabase. API functions need `.js` import
+  extensions (package is ESM). /api/check from gru1: Krill reachable (JSON 401 in ~200–300 ms), database OK.
+  CRON_SECRET not set yet (cron falls back to Vercel's user-agent).
+  Next: decide how the owner connects Krill once, client-side sync + "Fill cart" calling /api/cart.
 
 ## 9. Open questions
 
