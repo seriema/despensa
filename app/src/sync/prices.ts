@@ -35,11 +35,12 @@ export function mergeRows(rows: Row[]): string | undefined {
     const product = PRODUCTS[r.product_id]
     if (!product) continue
     const h = (PRICES[r.product_id] ??= [])
-    if (h.some((p) => p.date === r.day && p.source === 'daily')) continue
     const list = Number(r.price)
     const offer = r.offer_price == null ? undefined : Number(r.offer_price)
-    h.push({ date: r.day, list, sale: offer && offer < list ? offer : undefined, source: 'daily' })
-    h.sort((a, b) => a.date.localeCompare(b.date))
+    const point = { date: r.day, list, sale: offer && offer < list ? offer : undefined, source: 'daily' as const }
+    const same = h.findIndex((p) => p.date === r.day && p.source === 'daily')
+    if (same >= 0) h[same] = point // re-check the same day: latest values win
+    else { h.push(point); h.sort((a, b) => a.date.localeCompare(b.date)) }
     if (!latestDay[r.product_id] || r.day >= latestDay[r.product_id]) {
       latestDay[r.product_id] = r.day
       product.available = r.available
@@ -62,7 +63,7 @@ export async function loadLivePrices(): Promise<string | undefined> {
     const { data, error } = await supabase()
       .from('price_snapshots')
       .select('product_id, day, price, offer_price, available, name, section_id, brand_id, image')
-      .gt('day', since)
+      .gte('day', since) // same day too: a later check that day may have added products
       .in('section_id', sections)
       .order('day')
       .range(from, from + 999)
@@ -73,7 +74,9 @@ export async function loadLivePrices(): Promise<string | undefined> {
   const n = mergeRows(fresh)
   if (n && (!newest || n > newest)) newest = n
   if (fresh.length) {
-    try { localStorage.setItem(CACHE, JSON.stringify([...cached, ...fresh])) } catch { /* storage full: fine */ }
+    // One row per product and day (newest wins), so re-downloading a day never grows the cache.
+    const byKey = new Map([...cached, ...fresh].map((r) => [`${r.product_id}|${r.day}`, r]))
+    try { localStorage.setItem(CACHE, JSON.stringify([...byKey.values()])) } catch { /* storage full: fine */ }
   }
   return newest
 }

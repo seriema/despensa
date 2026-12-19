@@ -121,6 +121,12 @@ describe('live prices', () => {
     expect(mergeRows([{ product_id: id, day, price: 10, offer_price: 8, available: false }])).toBe(day)
     mergeRows([{ product_id: id, day, price: 10, offer_price: 8, available: false }])
     expect(PRICES[id].length).toBe(before + 1)
+    // a later check the same day replaces the point (and stock) instead of adding another
+    mergeRows([{ product_id: id, day, price: 11, offer_price: null, available: true }])
+    expect(PRICES[id].length).toBe(before + 1)
+    expect(PRICES[id].at(-1)).toMatchObject({ list: 11, sale: undefined })
+    expect(PRODUCTS[id].available).toBe(true)
+    mergeRows([{ product_id: id, day, price: 10, offer_price: 8, available: false }])
     expect(PRICES[id].at(-1)).toMatchObject({ date: day, list: 10, sale: 8 })
     expect(PRODUCTS[id].available).toBe(false)
     mergeRows([{ product_id: 987654, day, price: 5, offer_price: null, available: true, name: 'Novo 200g', section_id: 192, brand_id: 1, image: 'x.jpg' }])
